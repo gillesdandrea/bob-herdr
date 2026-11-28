@@ -125,6 +125,11 @@ hooks must not report as that Bob.
 
 If you press Ctrl-C before Bob starts, the shim removes the record.
 
+When Bob is continued after a stop, with `fg` after Ctrl-Z, the shim reports
+the task again. While Bob was stopped, another program in the same terminal
+may have replaced the record, and a terminal that keeps one record per
+terminal removes it when that program exits.
+
 When Bob exits, the shim removes the record, unless the shim or Bob got a
 hangup or a TERM, which is what they get when the terminal closes or
 restarts. A command that the protocol cannot carry, such as an option value
