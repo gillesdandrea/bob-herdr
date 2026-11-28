@@ -256,9 +256,15 @@ resume_send() {
 # Bob's hooks write the task to resume, or an empty line for a fresh Bob, to
 # $state/task, and signal the shim, which reports it.
 resume_task() {
-  task=
-  { read -r task <"$state/task"; } 2>/dev/null || :
-  resume_send report "$task"
+  resume_current=
+  { read -r resume_current <"$state/task"; } 2>/dev/null || :
+  resume_send report "$resume_current"
+}
+# After Ctrl-Z and `fg`, the shim reports again: while Bob was stopped,
+# another program in this terminal may have replaced the record, and taken
+# it away when it exited.
+resume_again() {
+  resume_send report "$resume_current"
 }
 
 if [ -n "$watch" ] || [ -n "$resume_token" ]; then
@@ -281,7 +287,9 @@ fi
 # the shim's process id, tells the hooks where to send it.
 if [ -n "$resume_token" ]; then
   resume_cwd=$(b64 "$PWD")
+  resume_current=$resume_id
   trap resume_task USR1
+  trap resume_again CONT
   echo "$$" >"$state/resume"
   resume_send report "$resume_id"
 fi
@@ -383,7 +391,7 @@ while :; do
   rc=$?
   kill -0 "$bob_pid" 2>/dev/null || break
 done
-trap '' USR1
+trap '' USR1 CONT
 
 # The resume record goes when you end Bob. A hangup or a TERM, for Bob or
 # the shim, means the terminal is going away, which is when it needs the
