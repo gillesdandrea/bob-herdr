@@ -117,8 +117,10 @@ git clone https://github.com/gillesdandrea/bob-herdr.git
 bob-herdr/bin/bob-herdr install
 ```
 
-`install` makes four changes. Running it again is safe: it only reads Bob's
-options afresh.
+`install` makes four changes, and a fifth with `--auto-approve` (see
+[Approve without asking](#approve-without-asking)). Running it again is
+safe: it only reads Bob's options afresh, and keeps your auto-approve
+choice.
 
 1. It links `bob-herdr` and the `bob` shim into `~/.local/bin`. That folder
    must come before the real `bob` on your `PATH`: see
@@ -162,6 +164,37 @@ hc get fix      # its status, and why it is blocked
 ```
 
 [Drive Bob with hc](docs/driving-bob.md) covers this use in full.
+
+## Approve without asking
+
+Bob asks you to approve each command and file change unless it starts with
+`--auto-approve`. Bob has no setting for this, so bob-herdr can add the flag
+for you:
+
+```sh
+bob-herdr install --auto-approve      # on
+bob-herdr install --no-auto-approve   # off, the default
+```
+
+With it on, the shim starts every interactive Bob with `--auto-approve`.
+It reads the choice from `~/.config/bob-herdr/auto-approve`, next to Bob's
+options, on every launch. So it also holds for a Bob that `hc run`, a
+template, the app's menu or another Bob starts, whose environment is not
+your shell's.
+
+To have one Bob ask as usual, start it with `--no-auto-approve`:
+
+```sh
+bob --no-auto-approve "refactor the auth module"
+```
+
+The shim removes that option before it runs Bob, which does not know it.
+A Bob resumed after a restart keeps it.
+
+The flag is added only where Bob takes it: `bob` and `bob chat`, not
+`bob -p`, `bob run`, `bob mcp`, `bob extension`, `bob acp`, `--help` or
+`--list-tasks`. Bob approves only what its safety rules allow, and in a
+folder you do not trust it still asks.
 
 ## More
 

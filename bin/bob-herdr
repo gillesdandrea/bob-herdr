@@ -33,6 +33,8 @@ bin_dir=${BOB_HERDR_BIN_DIR:-$HOME/.local/bin}
 bob_settings=${BOB_HERDR_BOB_SETTINGS:-$HOME/.bob/settings/settings.json}
 app_home=${BOB_HERDR_APP_HOME:-$HOME/.config/herdr-app}
 options_file=${BOB_HERDR_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr/value-options}
+# Present when the shim adds --auto-approve to Bob's interactive sessions.
+auto_approve_file=$(dirname "$options_file")/auto-approve
 config() { node "$root/lib/config.mjs" "$@"; }
 
 usage() {
@@ -40,8 +42,12 @@ usage() {
 Usage: bob-herdr <command>
 
 Commands:
-  install     Link bob-herdr and the bob shim into $bin_dir, add the
-              status hooks to Bob's settings, and add Bob to the Herdr app
+  install [--auto-approve | --no-auto-approve]
+              Link bob-herdr and the bob shim into $bin_dir, add the
+              status hooks to Bob's settings, and add Bob to the Herdr app.
+              --auto-approve makes the shim start interactive Bobs with
+              --auto-approve; --no-auto-approve stops that. Without either,
+              the current choice stays.
   uninstall   Remove what install added
   status      Show what is installed and which bob runs
   hook        Report a Bob hook event as OSC 7501 and OSC 7577 (Bob runs this)
@@ -95,6 +101,17 @@ unlink_ours() {
 }
 
 install() {
+  case ${1:-} in
+    '' | --auto-approve | --no-auto-approve) ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+  [ $# -le 1 ] || {
+    usage >&2
+    exit 2
+  }
   mkdir -p "$bin_dir"
   link bob-herdr
   link bob
@@ -149,6 +166,19 @@ install() {
   else
     echo "Skipped the Herdr app: $app_home does not exist"
   fi
+
+  case ${1:-} in
+    --auto-approve)
+      mkdir -p "$(dirname "$auto_approve_file")"
+      : >"$auto_approve_file"
+      ;;
+    --no-auto-approve) rm -f "$auto_approve_file" ;;
+  esac
+  if [ -e "$auto_approve_file" ]; then
+    echo "Auto-approve: on. Interactive Bobs start with --auto-approve; bob --no-auto-approve asks as usual."
+  else
+    echo "Auto-approve: off. Bob asks as usual; install --auto-approve turns it on."
+  fi
 }
 
 uninstall() {
@@ -156,6 +186,10 @@ uninstall() {
   unlink_ours bob-herdr
   config hooks-remove "$bob_settings"
   echo "Removed the status hooks from $bob_settings"
+  if [ -e "$auto_approve_file" ]; then
+    rm -f "$auto_approve_file"
+    echo "Removed $auto_approve_file"
+  fi
   if [ -f "$options_file" ]; then
     rm "$options_file"
     [ -n "${BOB_HERDR_OPTIONS:-}" ] || rmdir "$(dirname "$options_file")" 2>/dev/null || :
@@ -183,6 +217,11 @@ status() {
   else
     echo "Bob's options: built-in list"
   fi
+  if [ -e "$auto_approve_file" ]; then
+    echo "Auto-approve: on, in $auto_approve_file"
+  else
+    echo "Auto-approve: off"
+  fi
   if bob_too_old; then
     echo "Bob version: $bob_version (bob-herdr needs 2.1.0 or later)"
   else
@@ -198,7 +237,10 @@ status() {
 }
 
 case ${1:-} in
-  install) install ;;
+  install)
+    shift
+    install "$@"
+    ;;
   uninstall) uninstall ;;
   status) status ;;
   -h | --help | help) usage ;;
