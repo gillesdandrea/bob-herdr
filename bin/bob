@@ -49,6 +49,38 @@ bob=$(real_bob) || exit 127
 resume_token=${OSC7577_TOKEN:-}
 unset OSC7577_TOKEN BOB_HERDR_STATE
 
+# `bob-herdr install --auto-approve` leaves the file `auto-approve` next to
+# Bob's options: the shim then adds --auto-approve to interactive sessions,
+# further down. It is read on every launch, so it holds however the shim is
+# started: from a shell, by `hc run`, a template, the app or another Bob.
+# --no-auto-approve, before `--`, turns it off for this run. Bob does not
+# know that option, so it is taken out here, whatever the command. With
+# --auto-approve or --yolo given already, nothing is added.
+options_file=${BOB_HERDR_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr/value-options}
+auto_approve=
+[ -e "$(dirname "$options_file")/auto-approve" ] && auto_approve=1
+opted_out=
+rest=
+index=0
+count=$#
+while [ "$index" -lt "$count" ]; do
+  index=$((index + 1))
+  arg=$1
+  shift
+  if [ -z "$rest" ]; then
+    case $arg in
+      --) rest=1 ;;
+      --no-auto-approve)
+        auto_approve=
+        opted_out=1
+        continue
+        ;;
+      --auto-approve | --yolo) auto_approve= ;;
+    esac
+  fi
+  set -- "$@" "$arg"
+done
+
 # Help, version, a headless prompt and Bob's listings, anywhere before `--`,
 # run as they are.
 for arg do
@@ -65,7 +97,6 @@ done
 # first and second line of the file.
 value_options='--instance-id --workspace --config-dir --mode --max-cost --max-turns --log-level --team-id --disable-tool-groups'
 flag_options='--auto-approve --disable-mcp --disable-subagents --trust --accept-license'
-options_file=${BOB_HERDR_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr/value-options}
 recorded=
 recorded_flags=
 if [ -r "$options_file" ]; then
@@ -94,6 +125,8 @@ word=
 rest=
 resume_id=
 resume_argv=
+index=0
+chat_at=
 if [ -n "$resume_token" ]; then
   case $0 in
     /*) resume_argv=$(b64 "$0") ;;
@@ -104,6 +137,7 @@ keep() {
   [ -z "$resume_token" ] || resume_argv="$resume_argv,$(b64 "$1")"
 }
 for arg do
+  index=$((index + 1))
   if [ -z "$rest" ]; then
     if [ "$value" = 1 ]; then
       value=
@@ -159,11 +193,37 @@ for arg do
     word=1
     case $arg in
       run | mcp | extension | acp) exec "$bob" "$@" ;;
-      chat) continue ;;
+      chat)
+        # After `--`, a flag after `chat` would be read as the prompt.
+        if [ -z "$rest" ]; then chat_at=$index; else auto_approve=; fi
+        continue
+        ;;
     esac
   fi
   prompt=1
 done
+
+# The resume command keeps the opt-out. The flag the shim adds stays out of
+# it: the resumed shim reads the file again.
+[ -z "$opted_out" ] || keep --no-auto-approve
+
+# Bob reads --auto-approve before `chat` as the top-level option, which
+# `chat` ignores, so with `chat` the flag goes right after the word.
+if [ -n "$auto_approve" ]; then
+  if [ -z "$chat_at" ]; then
+    set -- --auto-approve "$@"
+  else
+    index=0
+    count=$#
+    while [ "$index" -lt "$count" ]; do
+      index=$((index + 1))
+      arg=$1
+      shift
+      set -- "$@" "$arg"
+      [ "$index" -ne "$chat_at" ] || set -- "$@" --auto-approve
+    done
+  fi
+fi
 
 status=
 status_enabled && status=1
