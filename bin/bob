@@ -1,5 +1,5 @@
 #!/bin/sh
-# bob shim from bob-herdr. Runs the real Bob and, inside an hc terminal or a
+# bob shim from bob-shim. Runs the real Bob and, inside an hc terminal or a
 # Rex block: reports Bob's trust question and sign-in screen as `blocked`,
 # reports `idle` once Bob's input box is on screen, unless Bob starts with a
 # prompt (`bob "fix the tests"`), and clears the status on exit. In a
@@ -10,20 +10,21 @@ self=$(realpath "$0")
 root=$(dirname "$(dirname "$self")")
 . "$root/lib/status.sh"
 
-# The marker on line 2 of this file. Bob's own entry point is megabytes of
-# minified code on a few lines, so only the first bytes are read.
+# The marker on line 2 of this file, or of the shim from bob-herdr, this
+# project's former name. Bob's own entry point is megabytes of minified code
+# on a few lines, so only the first bytes are read.
 is_shim() {
-  head -c 512 "$1" 2>/dev/null | grep -q 'bob shim from bob-herdr'
+  head -c 512 "$1" 2>/dev/null | grep -q -E 'bob shim from bob-(shim|herdr)'
 }
 
-# The first bob on PATH that is not a bob-herdr shim, copies included.
+# The first bob on PATH that is not a shim, copies included.
 real_bob() {
-  if [ -n "${BOB_HERDR_BOB:-}" ]; then
-    if is_shim "$BOB_HERDR_BOB"; then
-      echo "bob-herdr: BOB_HERDR_BOB is a bob-herdr shim; point it at the real Bob" >&2
+  if [ -n "${BOB_SHIM_BOB:-}" ]; then
+    if is_shim "$BOB_SHIM_BOB"; then
+      echo "bob-shim: BOB_SHIM_BOB is the shim; point it at the real Bob" >&2
       return 1
     fi
-    printf '%s\n' "$BOB_HERDR_BOB"
+    printf '%s\n' "$BOB_SHIM_BOB"
     return
   fi
   old_ifs=$IFS
@@ -36,7 +37,7 @@ real_bob() {
     return
   done
   IFS=$old_ifs
-  echo "bob-herdr: no bob found on PATH, apart from the bob-herdr shim" >&2
+  echo "bob-shim: no bob found on PATH, apart from the shim" >&2
   return 1
 }
 
@@ -44,12 +45,12 @@ bob=$(real_bob) || exit 127
 
 # The token stays in the shim's memory: Bob, its hooks and the commands it
 # runs do not get it, so only the shim can tell the terminal what to resume.
-# A BOB_HERDR_STATE from outside belongs to another Bob, one that runs this
+# A BOB_SHIM_STATE from outside belongs to another Bob, one that runs this
 # one: this Bob must not report as that one.
 resume_token=${OSC7577_TOKEN:-}
-unset OSC7577_TOKEN BOB_HERDR_STATE
+unset OSC7577_TOKEN BOB_SHIM_STATE
 
-# `bob-herdr install --auto-approve` leaves the file `auto-approve` next to
+# `bob-shim install --auto-approve` leaves the file `auto-approve` next to
 # Bob's options: the shim then adds --auto-approve to interactive sessions,
 # further down. It is read on every launch, so it holds however the shim is
 # started: from a shell, by `hc run`, a template, the app or another Bob.
@@ -57,7 +58,7 @@ unset OSC7577_TOKEN BOB_HERDR_STATE
 # know that option, so it is taken out here, whatever the command. With
 # --auto-approve, or --yolo, Bob's hidden and deprecated name for it, given
 # already where Bob reads it, nothing is added.
-options_file=${BOB_HERDR_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr/value-options}
+options_file=${BOB_SHIM_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-shim/value-options}
 auto_approve=
 [ -e "$(dirname "$options_file")/auto-approve" ] && auto_approve=1
 opted_out=
@@ -81,7 +82,7 @@ while [ "$index" -lt "$count" ]; do
   set -- "$@" "$arg"
 done
 
-# `bob-herdr install --api-key-command <command>` leaves the command in the
+# `bob-shim install --api-key-command <command>` leaves the command in the
 # file `api-key-command`, next to Bob's options. When Bob has no key in its
 # environment, BOB_API_KEY or BOBSHELL_API_KEY, the shim runs that command
 # and gives Bob the first line it prints as BOB_API_KEY. Like auto-approve,
@@ -96,13 +97,13 @@ load_api_key() {
   [ -z "${BOB_API_KEY:-}" ] && [ -z "${BOBSHELL_API_KEY:-}" ] || return 0
   [ -e "$api_key_command_file" ] || return 0
   if [ -z "$(find -L "$api_key_command_file" -prune -type f -user "$(id -u)" ! -perm -020 ! -perm -002 2>/dev/null)" ]; then
-    echo "bob-herdr: skipped the API key command in $api_key_command_file: it must be a file you own that nobody else can write" >&2
+    echo "bob-shim: skipped the API key command in $api_key_command_file: it must be a file you own that nobody else can write" >&2
     return 0
   fi
   api_key_command=$(cat "$api_key_command_file")
   [ -n "$api_key_command" ] || return 0
   if ! api_key=$(sh -c "$api_key_command" </dev/null); then
-    echo "bob-herdr: the API key command failed; Bob starts without a key" >&2
+    echo "bob-shim: the API key command failed; Bob starts without a key" >&2
     return 0
   fi
   nl='
@@ -110,7 +111,7 @@ load_api_key() {
   api_key=${api_key%%"$nl"*}
   api_key=${api_key%"${api_key##*[![:space:]]}"}
   if [ -z "$api_key" ]; then
-    echo "bob-herdr: the API key command printed no key; Bob starts without a key" >&2
+    echo "bob-shim: the API key command printed no key; Bob starts without a key" >&2
     return 0
   fi
   BOB_API_KEY=$api_key
@@ -134,7 +135,7 @@ for arg do
 done
 
 # Bob's options that take a value, and those that take none: those of Bob
-# 2.1.0, and those that `bob-herdr install` read from Bob's help, on the
+# 2.1.0, and those that `bob-shim install` read from Bob's help, on the
 # first and second line of the file.
 value_options='--instance-id --workspace --config-dir --mode --max-cost --max-turns --log-level --team-id --disable-tool-groups'
 flag_options='--auto-approve --disable-mcp --disable-subagents --trust --accept-license'
@@ -315,16 +316,16 @@ status_enabled && status=1
 # first look comes before Bob draws, and if it shows one of them, nothing
 # counts until a look shows none, which is Bob clearing the screen.
 #
-# The helper, the shim and Bob's hooks share a folder, BOB_HERDR_STATE: `pid`
+# The helper, the shim and Bob's hooks share a folder, BOB_SHIM_STATE: `pid`
 # holds Bob's process id, `exited` appears once Bob has exited, and `last`
 # holds the last report, from the helper or a hook. The helper checks `pid`
 # and `exited` before it reports, so it never reports for a Bob that is gone,
 # and reads `last` so it never replaces a hook's report.
 state=
 helper=
-ready=${BOB_HERDR_READY_TEXT:-/ for commands}
-signin=${BOB_HERDR_SIGNIN_TEXT:-Complete sign-in in your browser|in your browser to sign in}
-trust=${BOB_HERDR_TRUST_TEXT:-Do you trust this folder}
+ready=${BOB_SHIM_READY_TEXT:-/ for commands}
+signin=${BOB_SHIM_SIGNIN_TEXT:-Complete sign-in in your browser|in your browser to sign in}
+trust=${BOB_SHIM_TRUST_TEXT:-Do you trust this folder}
 bob_alive() {
   [ ! -e "$state/exited" ] && [ -s "$state/pid" ] && kill -0 "$(cat "$state/pid")" 2>/dev/null
 }
@@ -401,13 +402,13 @@ if [ -n "$watch" ] || [ -n "$resume_token" ]; then
   trap '[ -z "$resume_token" ] || resume_send clear; stop_helper; exit 130' INT
   # A shim that was killed leaves its folder behind: remove the folders
   # whose shim, or whose Bob for an older shim, is gone.
-  for old in "${TMPDIR:-/tmp}"/bob-herdr.*; do
+  for old in "${TMPDIR:-/tmp}"/bob-shim.*; do
     old_pid=
     { read -r old_pid <"$old/resume" || read -r old_pid <"$old/pid"; } 2>/dev/null || continue
     [ -n "$old_pid" ] && ! kill -0 "$old_pid" 2>/dev/null && rm -rf "$old"
   done
-  state=$(mktemp -d "${TMPDIR:-/tmp}/bob-herdr.XXXXXX")
-  export BOB_HERDR_STATE="$state"
+  state=$(mktemp -d "${TMPDIR:-/tmp}/bob-shim.XXXXXX")
+  export BOB_SHIM_STATE="$state"
 fi
 
 # The shim reports a fresh Bob, or the task given with -r, before Bob
@@ -427,7 +428,7 @@ if [ -n "$watch" ]; then
     trap '' INT
     fresh=
     asked=
-    looks=$((${BOB_HERDR_READY_TIMEOUT:-600} * 2))
+    looks=$((${BOB_SHIM_READY_TIMEOUT:-600} * 2))
     while [ "$looks" -gt 0 ] && [ ! -e "$state/exited" ]; do
       looks=$((looks - 1))
       # A look that fails says nothing about the screen.

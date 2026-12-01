@@ -1,5 +1,5 @@
 # OSC 7501 (Program Status Protocol) reports for Bob, shared by the bob shim
-# and `bob-herdr hook`. Sourced, not run.
+# and `bob-shim hook`. Sourced, not run.
 
 # Sets terminal to the terminal Bob runs in, when it reads OSC 7501 and can
 # show its screen: hc for a herdr-core terminal, rex for a Rex block, empty
@@ -19,11 +19,11 @@ status_terminal() {
   fi
 }
 
-# Reports go out in an hc terminal or a Rex block. BOB_HERDR_STATUS=1 forces
-# them on (another terminal that reads OSC 7501), BOB_HERDR_STATUS=0 turns
+# Reports go out in an hc terminal or a Rex block. BOB_SHIM_STATUS=1 forces
+# them on (another terminal that reads OSC 7501), BOB_SHIM_STATUS=0 turns
 # them off.
 status_enabled() {
-  case ${BOB_HERDR_STATUS:-} in
+  case ${BOB_SHIM_STATUS:-} in
     0) return 1 ;;
     1) return 0 ;;
   esac
@@ -38,11 +38,11 @@ b64() {
 
 # report <pairs>, e.g. report state=working:app=bob. Written to the terminal
 # itself: Bob captures a hook's stdout and feeds it to the model. Under the
-# shim, the pairs are also kept in $BOB_HERDR_STATE/last, so the shim knows
+# shim, the pairs are also kept in $BOB_SHIM_STATE/last, so the shim knows
 # the last report without asking the terminal.
 report() {
-  if [ -n "${BOB_HERDR_STATE:-}" ] && [ -d "$BOB_HERDR_STATE" ]; then
-    { printf '%s\n' "$1" >"$BOB_HERDR_STATE/last"; } 2>/dev/null
+  if [ -n "${BOB_SHIM_STATE:-}" ] && [ -d "$BOB_SHIM_STATE" ]; then
+    { printf '%s\n' "$1" >"$BOB_SHIM_STATE/last"; } 2>/dev/null
   fi
   printf '\033]7501;%s\033\\' "$1" 2>/dev/null >/dev/tty || :
 }

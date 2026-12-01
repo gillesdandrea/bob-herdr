@@ -1,32 +1,35 @@
-# bob-herdr
+# bob-shim
 
-bob-herdr makes [Herdr](https://herdr.dev) show what IBM Bob is doing:
-waiting for your next prompt, working, blocked until you answer it, or done.
+bob-shim makes your terminal show what IBM Bob is doing: waiting for your
+next prompt, working, blocked until you answer it, or done. It works in:
 
-Herdr is an app for running coding agents in terminals. Its sidebar and tabs
-show which agent is working, which is done and which needs you. An agent
-tells Herdr its status with
-[OSC 7501](https://superlogical.com/rex/docs/build/program-status), the
-Program Status Protocol. Bob 2.1.0 does not send it, so Herdr runs Bob but
-cannot tell what it is doing.
+- the [Herdr](https://herdr.dev) app, and
+  [herdr-core](https://herdr.dev/core/), the server that runs the app's
+  terminals and provides the `hc` command;
+- [Rex](https://superlogical.com/rex/);
+- any other terminal that reads
+  [OSC 7501](https://superlogical.com/rex/docs/build/program-status), the
+  Program Status Protocol, with `BOB_SHIM_STATUS=1`.
 
-bob-herdr sends the status for Bob, through Bob's hooks and a shim: a small
-script that stands in for the `bob` command and runs the real one. It also
-adds Bob to the app's **Start an agent** menu, and tells the terminal how to
-bring Bob back, on its task, after the terminal restarts.
+These terminals show an agent's status in their tabs and sidebars, from the
+OSC 7501 reports the agent sends. Bob 2.1.0 does not send them, so they run
+Bob but cannot tell what it is doing.
 
-It is written for the Herdr app and for
-[herdr-core](https://herdr.dev/core/), the server that runs the app's
-terminals and provides the `hc` command. Herdr TUI, the original terminal
-app, is a separate program and is not covered.
+bob-shim sends the status for Bob, through Bob's hooks and a shim: a small
+script that stands in for the `bob` command and runs the real one. The shim
+also tells the terminal how to bring Bob back, on its task, after the
+terminal restarts, and can start Bob with `--auto-approve` or give it its
+API key. In the Herdr app, bob-shim adds Bob to the **Start an agent** menu.
 
-It also works in [Rex](https://superlogical.com/rex/), which reads OSC 7501
-too. In any other terminal that reads OSC 7501, set `BOB_HERDR_STATUS=1`:
-everything in the table below works there except idle at launch and the
-trust and sign-in questions, which the shim finds on Bob's screen through
-`hc` or `rex`.
+In a terminal other than herdr-core and Rex, everything in the table below
+works except idle at launch and the trust and sign-in questions, which the
+shim finds on Bob's screen through `hc` or `rex`. Herdr TUI, the original
+Herdr terminal app, is a separate program and is not covered.
 
-bob-herdr is unofficial and is not an IBM product.
+bob-shim was called bob-herdr until version 0.4.0: see
+[Upgrade from bob-herdr](#upgrade-from-bob-herdr).
+
+bob-shim is unofficial and is not an IBM product.
 
 ## What works
 
@@ -58,13 +61,13 @@ screen. See [Drive Bob with hc](docs/driving-bob.md).
 | A turn fails | working | Bob runs no hook when a turn fails |
 | An MCP server opens a form or asks you to open a link | working | Bob runs no hook when the dialog opens |
 | Bob runs in a folder you chose not to trust | never working, blocked or done | Bob runs none of its settings hooks in that folder |
-| Bob takes long to start, for example when its service is slow to answer | no status until its input box appears | bob-herdr reports nothing before Bob is ready |
+| Bob takes long to start, for example when its service is slow to answer | no status until its input box appears | bob-shim reports nothing before Bob is ready |
 | A [template](docs/driving-bob.md#give-bob-a-fixed-role-with-a-template) starts Bob, and Bob first asks whether to trust the folder, shows its sign-in screen, or needs more than 60 seconds to start | the template's text and task are not typed in | herdr-core drops a template's first message when Bob's first status is blocked, or when no status comes within about 60 seconds |
 | You look for the reason Bob is blocked, or its reply, in the app | the status only | The app does not display the detail; `hc get` does |
 | Bob was started from another terminal with `hc run` | a row under that terminal that looks idle once Bob is done, with no notification | The app shows rows under another terminal that way, for any agent |
 | You reject an approval | done, with a detail that can read as if the command ran | The detail is Bob's last line, written before it asked |
 
-bob-herdr has been run on macOS only. Linux is untested.
+bob-shim has been run on macOS only. Linux is untested.
 
 ## Resume after a restart
 
@@ -72,8 +75,8 @@ A terminal that supports the
 [Program Resume Protocol](https://superlogical.com/rex/docs/build/program-resume)
 (OSC 7577) can start a program again after the terminal restarts, for an
 update, a crash or a reboot. It sets `OSC7577_TOKEN` for the programs it
-starts, and bob-herdr reports to it whenever that variable is set, whatever
-`BOB_HERDR_STATUS` says.
+starts, and bob-shim reports to it whenever that variable is set, whatever
+`BOB_SHIM_STATUS` says.
 
 | When Bob | The terminal would run |
 |---|---|
@@ -86,11 +89,11 @@ starts, and bob-herdr reports to it whenever that variable is set, whatever
 reports its status too. Your options are kept, such as `--mode plan`; a
 prompt is not, so it never runs twice. The working directory is Bob's.
 
-The terminal decides whether and when to resume; bob-herdr only reports.
+The terminal decides whether and when to resume; bob-shim only reports.
 Bob and the commands it runs do not get `OSC7577_TOKEN`: a command Bob runs
 can at most change which task the record names, never the command.
 
-bob-herdr reports nothing for a Bob started with an option it does not
+bob-shim reports nothing for a Bob started with an option it does not
 know, because it cannot tell that option's value from a prompt. Run
 `install` again after an update of Bob.
 
@@ -113,8 +116,8 @@ it: finding Bob's input box, and finding its trust and sign-in questions.
 ## Install
 
 ```sh
-git clone https://github.com/gillesdandrea/bob-herdr.git
-bob-herdr/bin/bob-herdr install
+git clone https://github.com/gillesdandrea/bob-shim.git
+bob-shim/bin/bob-shim install
 ```
 
 `install` makes four changes, and one more each with `--auto-approve` (see
@@ -123,26 +126,37 @@ bob-herdr/bin/bob-herdr install
 safe: it only reads Bob's options afresh, and keeps your auto-approve and
 API key command choices.
 
-1. It links `bob-herdr` and the `bob` shim into `~/.local/bin`. That folder
+1. It links `bob-shim` and the `bob` shim into `~/.local/bin`. That folder
    must come before the real `bob` on your `PATH`: see
    [Troubleshooting](docs/troubleshooting.md#the-shim-is-not-the-bob-that-runs).
 2. It adds seven hook entries to `~/.bob/settings/settings.json`. Your other
    hooks stay as they are.
 3. It records which of Bob's options take a value and which take none,
-   read from `bob --help`, in `~/.config/bob-herdr/value-options`, or under `$XDG_CONFIG_HOME` when
+   read from `bob --help`, in `~/.config/bob-shim/value-options`, or under `$XDG_CONFIG_HOME` when
    that is set.
 4. If the Herdr app is installed, it adds a `bob` entry to
    `~/.config/herdr-app/programs.json` and copies an icon to
-   `~/.config/herdr-app/bob-herdr/`.
+   `~/.config/herdr-app/bob-shim/`.
 
 ```sh
-bob-herdr status      # what is installed, which bob runs, and Bob's version
-bob-herdr uninstall   # remove the links, the hooks, the options and the app entry
+bob-shim status      # what is installed, which bob runs, and Bob's version
+bob-shim uninstall   # remove the links, the hooks, the options and the app entry
 ```
 
 The links and the hooks point into the clone, so `git pull` updates them.
-Run `install` again after an update of bob-herdr or of Bob: it adds hook
+Run `install` again after an update of bob-shim or of Bob: it adds hook
 entries that a new version needs, and reads Bob's options again.
+
+### Upgrade from bob-herdr
+
+In your clone, `git pull` still works: GitHub forwards the old address.
+Then run `bin/bob-shim install` once. It moves your settings from
+`~/.config/bob-herdr/` to `~/.config/bob-shim/`, and replaces the
+`bob-herdr` link, the hooks and the Herdr app's icon folder. `bob-shim
+status` lists anything still left from bob-herdr.
+
+Rename any `BOB_HERDR_*` variable you set to `BOB_SHIM_*`, for example
+`BOB_HERDR_STATUS=1` to `BOB_SHIM_STATUS=1`. The old names are not read.
 
 ## Use
 
@@ -169,16 +183,16 @@ hc get fix      # its status, and why it is blocked
 ## Approve without asking
 
 Bob asks you to approve each command and file change unless it starts with
-`--auto-approve`. Bob has no setting for this, so bob-herdr can add the flag
+`--auto-approve`. Bob has no setting for this, so bob-shim can add the flag
 for you:
 
 ```sh
-bob-herdr install --auto-approve      # on
-bob-herdr install --no-auto-approve   # off, the default
+bob-shim install --auto-approve      # on
+bob-shim install --no-auto-approve   # off, the default
 ```
 
 With it on, the shim starts every interactive Bob with `--auto-approve`.
-It reads the choice from `~/.config/bob-herdr/auto-approve`, next to Bob's
+It reads the choice from `~/.config/bob-shim/auto-approve`, next to Bob's
 options, on every launch. So it also holds for a Bob that `hc run`, a
 template, the app's menu or another Bob starts, whose environment is not
 your shell's.
@@ -203,8 +217,8 @@ The shim can fetch Bob's API key from a command, so that every Bob has it,
 however it is started:
 
 ```sh
-bob-herdr install --api-key-command 'op read "op://Private/IBM Bob/credential"'
-bob-herdr install --no-api-key-command    # off, the default
+bob-shim install --api-key-command 'op read "op://Private/IBM Bob/credential"'
+bob-shim install --no-api-key-command    # off, the default
 ```
 
 Bob reads its key from `BOB_API_KEY`, or the older `BOBSHELL_API_KEY`, in
@@ -223,7 +237,7 @@ works:
 | pass | `pass show ibm/bob` |
 | A file | `cat ~/.secrets/bob-key` |
 
-`install` writes the command to `~/.config/bob-herdr/api-key-command`,
+`install` writes the command to `~/.config/bob-shim/api-key-command`,
 readable by you only. The shim runs it with `sh` before Bob starts, except
 for `--help`, `--version`, `--show-license`, `--list-tasks`, `bob mcp` and
 `bob extension`, which need no key. It skips the command, with a warning,
