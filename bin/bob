@@ -55,7 +55,8 @@ unset OSC7577_TOKEN BOB_HERDR_STATE
 # started: from a shell, by `hc run`, a template, the app or another Bob.
 # --no-auto-approve, before `--`, turns it off for this run. Bob does not
 # know that option, so it is taken out here, whatever the command. With
-# --auto-approve or --yolo given already, nothing is added.
+# --auto-approve, or --yolo, Bob's hidden and deprecated name for it, given
+# already where Bob reads it, nothing is added.
 options_file=${BOB_HERDR_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr/value-options}
 auto_approve=
 [ -e "$(dirname "$options_file")/auto-approve" ] && auto_approve=1
@@ -75,7 +76,6 @@ while [ "$index" -lt "$count" ]; do
         opted_out=1
         continue
         ;;
-      --auto-approve | --yolo) auto_approve= ;;
     esac
   fi
   set -- "$@" "$arg"
@@ -127,6 +127,10 @@ resume_id=
 resume_argv=
 index=0
 chat_at=
+chat_rest_at=
+rest_at=
+top_flag=
+chat_flag=
 if [ -n "$resume_token" ]; then
   case $0 in
     /*) resume_argv=$(b64 "$0") ;;
@@ -165,6 +169,13 @@ for arg do
     case $arg in
       --)
         rest=1
+        rest_at=$index
+        continue
+        ;;
+      --auto-approve | --yolo)
+        # Where Bob reads it: after `chat`, or anywhere without `chat`.
+        if [ -n "$chat_at" ]; then chat_flag=1; else top_flag=1; fi
+        keep "$arg"
         continue
         ;;
       -r | --resume)
@@ -194,8 +205,7 @@ for arg do
     case $arg in
       run | mcp | extension | acp) exec "$bob" "$@" ;;
       chat)
-        # After `--`, a flag after `chat` would be read as the prompt.
-        if [ -z "$rest" ]; then chat_at=$index; else auto_approve=; fi
+        if [ -z "$rest" ]; then chat_at=$index; else chat_rest_at=$index; fi
         continue
         ;;
     esac
@@ -208,9 +218,16 @@ done
 [ -z "$opted_out" ] || keep --no-auto-approve
 
 # Bob reads --auto-approve before `chat` as the top-level option, which
-# `chat` ignores, so with `chat` the flag goes right after the word.
+# `chat` ignores, so with `chat` the flag goes right after the word. After
+# `--`, a flag after `chat` would be read as the prompt: `chat` and the flag
+# then go before the `--`, which Bob reads the same way.
+if [ -n "$chat_at" ]; then
+  [ -z "$chat_flag" ] || auto_approve=
+elif [ -z "$chat_rest_at" ]; then
+  [ -z "$top_flag" ] || auto_approve=
+fi
 if [ -n "$auto_approve" ]; then
-  if [ -z "$chat_at" ]; then
+  if [ -z "$chat_at" ] && [ -z "$chat_rest_at" ]; then
     set -- --auto-approve "$@"
   else
     index=0
@@ -219,8 +236,12 @@ if [ -n "$auto_approve" ]; then
       index=$((index + 1))
       arg=$1
       shift
+      if [ -n "$chat_rest_at" ]; then
+        [ "$index" -ne "$chat_rest_at" ] || continue
+        [ "$index" -ne "$rest_at" ] || set -- "$@" chat --auto-approve
+      fi
       set -- "$@" "$arg"
-      [ "$index" -ne "$chat_at" ] || set -- "$@" --auto-approve
+      [ "$index" -ne "${chat_at:-0}" ] || set -- "$@" --auto-approve
     done
   fi
 fi
