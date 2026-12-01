@@ -28,7 +28,7 @@ shim by its full path, `~/.local/bin/bob`, for that reason. Record what
 From the clone:
 
 ```sh
-bin/bob-shim install
+bin/bob-shim enable
 bin/bob-shim status
 ```
 
@@ -41,7 +41,7 @@ Expect:
 
 If `bob runs:` is not the shim, stop and report the `PATH` order.
 
-Run `bin/bob-shim install` a second time. `status` must still say `7 of 7`.
+Run `bin/bob-shim enable` a second time. `status` must still say `7 of 7`.
 
 ## 2. Status and first prompt
 
@@ -197,7 +197,7 @@ status records, `{"records":[]}` when there are none. Start each block with
 
 Kill and remove every `bs-*` terminal with `hc kill`, then `hc rm`. Close
 every `bs-*` Rex block with `rex block close <label>`. Delete `bs-probe.txt`
-if Bob created it. Leave bob-shim installed unless the person asks you to
+if Bob created it. Leave bob-shim enableed unless the person asks you to
 remove it.
 
 ## Report

@@ -95,7 +95,7 @@ can at most change which task the record names, never the command.
 
 bob-shim reports nothing for a Bob started with an option it does not
 know, because it cannot tell that option's value from a prompt. Run
-`install` again after an update of Bob.
+`enable` again after an update of Bob.
 
 Two parts depend on text that Bob prints, and break if a Bob release changes
 it: finding Bob's input box, and finding its trust and sign-in questions.
@@ -105,7 +105,7 @@ it: finding Bob's input box, and finding its trust and sign-in questions.
 
 - [Bob](https://www.npmjs.com/package/@ibm/bob) 2.1.0 or later on your
   `PATH`, installed with `bun add -g @ibm/bob` or `npm install -g @ibm/bob`.
-  Earlier versions do not take a first prompt as an argument, and `install`
+  Earlier versions do not take a first prompt as an argument, and `enable`
   skips its hooks for them.
 - [herdr-core](https://herdr.dev/core/) (`hc`), or Rex with its `rex`
   command on your `PATH`. The Herdr app is optional.
@@ -117,10 +117,10 @@ it: finding Bob's input box, and finding its trust and sign-in questions.
 
 ```sh
 git clone https://github.com/gillesdandrea/bob-shim.git
-bob-shim/bin/bob-shim install
+bob-shim/bin/bob-shim enable
 ```
 
-`install` makes four changes, and one more each with `--auto-approve` (see
+`enable` makes four changes, and one more each with `--auto-approve` (see
 [Approve without asking](#approve-without-asking)) and `--api-key-command`
 (see [Give Bob its API key](#give-bob-its-api-key)). Running it again is
 safe: it only reads Bob's options afresh, and keeps your auto-approve and
@@ -139,18 +139,21 @@ API key command choices.
    `~/.config/herdr-app/bob-shim/`.
 
 ```sh
-bob-shim status      # what is installed, which bob runs, and Bob's version
-bob-shim uninstall   # remove the links, the hooks, the options and the app entry
+bob-shim status    # what is enabled, which bob runs, and Bob's version
+bob-shim disable   # remove the links, the hooks, the options and the app entry
 ```
 
+`install` and `uninstall` still work, as other names for `enable` and
+`disable`.
+
 The links and the hooks point into the clone, so `git pull` updates them.
-Run `install` again after an update of bob-shim or of Bob: it adds hook
+Run `enable` again after an update of bob-shim or of Bob: it adds hook
 entries that a new version needs, and reads Bob's options again.
 
 ### Upgrade from bob-herdr
 
 In your clone, `git pull` still works: GitHub forwards the old address.
-Then run `bin/bob-shim install` once. It moves your settings from
+Then run `bin/bob-shim enable` once. It moves your settings from
 `~/.config/bob-herdr/` to `~/.config/bob-shim/`, and replaces the
 `bob-herdr` link, the hooks and the Herdr app's icon folder. `bob-shim
 status` lists anything still left from bob-herdr.
@@ -180,6 +183,13 @@ hc get fix      # its status, and why it is blocked
 
 [Drive Bob with hc](docs/driving-bob.md) covers this use in full.
 
+`bob-shim run` takes Bob's arguments and runs Bob through the shim, as the
+`bob` link does. Use it where a bare `bob` would find the real Bob first:
+
+```sh
+hc run --bg --name fix ~/.local/bin/bob-shim run "fix the failing test in x.ts"
+```
+
 ## Approve without asking
 
 Bob asks you to approve each command and file change unless it starts with
@@ -187,8 +197,8 @@ Bob asks you to approve each command and file change unless it starts with
 for you:
 
 ```sh
-bob-shim install --auto-approve      # on
-bob-shim install --no-auto-approve   # off, the default
+bob-shim enable --auto-approve      # on
+bob-shim enable --no-auto-approve   # off, the default
 ```
 
 With it on, the shim starts every interactive Bob with `--auto-approve`.
@@ -217,8 +227,8 @@ The shim can fetch Bob's API key from a command, so that every Bob has it,
 however it is started:
 
 ```sh
-bob-shim install --api-key-command 'op read "op://Private/IBM Bob/credential"'
-bob-shim install --no-api-key-command    # off, the default
+bob-shim enable --api-key-command 'op read "op://Private/IBM Bob/credential"'
+bob-shim enable --no-api-key-command    # off, the default
 ```
 
 Bob reads its key from `BOB_API_KEY`, or the older `BOBSHELL_API_KEY`, in
@@ -237,7 +247,7 @@ works:
 | pass | `pass show ibm/bob` |
 | A file | `cat ~/.secrets/bob-key` |
 
-`install` writes the command to `~/.config/bob-shim/api-key-command`,
+`enable` writes the command to `~/.config/bob-shim/api-key-command`,
 readable by you only. The shim runs it with `sh` before Bob starts, except
 for `--help`, `--version`, `--show-license`, `--list-tasks`, `bob mcp` and
 `bob extension`, which need no key. It skips the command, with a warning,
@@ -258,7 +268,7 @@ the key, as they do when it comes from your shell.
 - [Drive Bob with hc](docs/driving-bob.md): start Bob from another agent,
   answer it when it is blocked, and give it a fixed role with a template.
 - [How it works](docs/how-it-works.md): the hooks, the shim, and what
-  `install` writes.
+  `enable` writes.
 - [Settings](docs/settings.md): the environment variables.
 - [Troubleshooting](docs/troubleshooting.md): what to check when Bob shows no
   status.

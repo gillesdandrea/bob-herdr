@@ -7,7 +7,7 @@ stands in for the `bob` command.
 
 ## The hooks
 
-`install` adds seven hook entries to Bob's settings. Each one runs
+`enable` adds seven hook entries to Bob's settings. Each one runs
 `bob-shim hook`, which reads the event and writes one report.
 
 | Bob event | Report |
@@ -84,12 +84,12 @@ The shim never changes Bob's arguments. It only needs to know whether they
 hold a prompt. A word is a prompt unless it is an option, the value of an
 option, or the name of one of Bob's commands.
 
-`install` reads the options that take a value from `bob --help` and
+`enable` reads the options that take a value from `bob --help` and
 `bob chat --help`, and records them in `~/.config/bob-shim/value-options`,
 or under `$XDG_CONFIG_HOME` when that is set. A second line holds the
 options that take none, which the resume command needs. The shim adds them to the
 options of Bob 2.1.0, which it carries itself. If a later Bob adds such an
-option before you run `install` again, the shim takes its value for a prompt
+option before you run `enable` again, the shim takes its value for a prompt
 and does not report idle. Writing the option as `--option=value` avoids
 that.
 
@@ -142,7 +142,7 @@ the prompt. An option the shim does not know, as either taking a value or
 not, may take the next word as its value: the shim then reports nothing,
 since it cannot tell that value from a prompt.
 
-## What install writes
+## What enable writes
 
 | Change | Where |
 |---|---|
@@ -155,11 +155,11 @@ since it cannot tell that value from a prompt.
 The app entry starts the shim by its full path, because the app starts
 agents through herdr-core, whose `PATH` may find the real Bob first. The
 icon is Bob's mascot when the IBM Bob IDE is installed, and a plain robot
-glyph otherwise. If the entry already exists, `install` keeps your own
+glyph otherwise. If the entry already exists, `enable` keeps your own
 fields, such as a custom `run`, and only replaces the icon.
 
-`install` skips the hook entries when Bob is older than 2.1.0. Bob ignores
+`enable` skips the hook entries when Bob is older than 2.1.0. Bob ignores
 every hook in a settings file that names an event it does not know, yours
 included.
 
-`uninstall` removes all of these, and leaves your own hooks and app entries.
+`disable` removes all of these, and leaves your own hooks and app entries.

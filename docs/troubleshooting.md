@@ -19,9 +19,9 @@ Check these in order.
    appears. A start can take over a minute when Bob's service is slow to
    answer; `hc read <terminal>` shows what Bob is waiting for.
 4. **`status` shows fewer hooks than it expects**, such as `2 of 7`. Run
-   `bob-shim install` again.
-5. **Bob is older than 2.1.0.** `install` then skips the hooks. Update Bob
-   and run `install` again.
+   `bob-shim enable` again.
+5. **Bob is older than 2.1.0.** `enable` then skips the hooks. Update Bob
+   and run `enable` again.
 
 ## A template started Bob, but its task was not typed in
 
@@ -77,7 +77,7 @@ install does not depend on the Node version.
 The herdr-core server has its own environment, taken from the shell that
 started it. If you sign in to Bob with an API key in an environment
 variable, the server may not have it. Have the shim fetch the key with
-`bob-shim install --api-key-command <command>` (see
+`bob-shim enable --api-key-command <command>` (see
 [Give Bob its API key](../README.md#give-bob-its-api-key)), run
 `hc server restart` from a shell that has the key, or sign in to Bob with
 `/login`.
@@ -97,7 +97,7 @@ two things:
 ## Bob starts with a prompt but shows idle, or the reverse
 
 The shim took an option's value for a prompt, or a prompt for a value. It
-knows Bob's options from the last `bob-shim install`. Run `install` again
+knows Bob's options from the last `bob-shim enable`. Run `enable` again
 after a Bob update, or write the option as `--option=value`.
 
 ## The status stays working after you cancel
