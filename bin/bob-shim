@@ -1,5 +1,5 @@
 #!/bin/sh
-# bob-herdr: OSC 7501 status for IBM Bob, and Bob in the Herdr app.
+# bob-shim: OSC 7501 status for IBM Bob, and Bob in the Herdr app.
 set -eu
 
 # Bob's hooks: a submitted prompt is working, an approval prompt or a
@@ -20,7 +20,7 @@ if [ "${1:-}" = hook ]; then
   . "$lib/status.sh"
   status=
   status_enabled && status=1
-  if [ -z "$status" ] && { [ -z "${BOB_HERDR_STATE:-}" ] || [ ! -s "$BOB_HERDR_STATE/resume" ]; }; then
+  if [ -z "$status" ] && { [ -z "${BOB_SHIM_STATE:-}" ] || [ ! -s "$BOB_SHIM_STATE/resume" ]; }; then
     exit 0
   fi
   exec node "$lib/hook.mjs" $status
@@ -29,10 +29,10 @@ fi
 self=$(realpath "$0")
 root=$(dirname "$(dirname "$self")")
 
-bin_dir=${BOB_HERDR_BIN_DIR:-$HOME/.local/bin}
-bob_settings=${BOB_HERDR_BOB_SETTINGS:-$HOME/.bob/settings/settings.json}
-app_home=${BOB_HERDR_APP_HOME:-$HOME/.config/herdr-app}
-options_file=${BOB_HERDR_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr/value-options}
+bin_dir=${BOB_SHIM_BIN_DIR:-$HOME/.local/bin}
+bob_settings=${BOB_SHIM_BOB_SETTINGS:-$HOME/.bob/settings/settings.json}
+app_home=${BOB_SHIM_APP_HOME:-$HOME/.config/herdr-app}
+options_file=${BOB_SHIM_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-shim/value-options}
 # Present when the shim adds --auto-approve to Bob's interactive sessions.
 auto_approve_file=$(dirname "$options_file")/auto-approve
 # Present when the shim gets Bob's API key from a command, which it holds.
@@ -44,14 +44,58 @@ api_key_command_safe() {
   [ -n "$(find -L "$api_key_command_file" -prune -type f -user "$(id -u)" ! -perm -020 ! -perm -002 2>/dev/null)" ]
 }
 
+# What bob-herdr, this project's former name, left: its options folder, its
+# own link, and the app's icon folder. Its hooks and app entry are replaced
+# like ours (see lib/config.mjs). install moves or removes the rest, and
+# status reports it.
+old_config_dir=${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr
+old_link=$bin_dir/bob-herdr
+old_app_dir=$app_home/bob-herdr
+# A link named bob-herdr to a bin/bob-herdr, working or not.
+old_link_ours() {
+  [ -L "$old_link" ] || return 1
+  case $(readlink "$old_link") in
+    */bin/bob-herdr) return 0 ;;
+  esac
+  return 1
+}
+# Hooks that still run bob-herdr, from a clone that install has not seen.
+old_hooks() {
+  [ -f "$bob_settings" ] && grep -q 'bin/bob-herdr' "$bob_settings"
+}
+migrate() {
+  if [ -d "$old_config_dir" ]; then
+    new_dir=$(dirname "$options_file")
+    mkdir -p "$new_dir"
+    for name in value-options auto-approve api-key-command; do
+      [ -e "$old_config_dir/$name" ] || [ -L "$old_config_dir/$name" ] || continue
+      # mv keeps the file's mode. A file already in the new folder wins.
+      if [ -e "$new_dir/$name" ]; then
+        rm -f "$old_config_dir/$name"
+      else
+        mv "$old_config_dir/$name" "$new_dir/$name"
+      fi
+    done
+    if rmdir "$old_config_dir" 2>/dev/null; then
+      echo "Moved your settings from $old_config_dir to $new_dir"
+    else
+      echo "Kept $old_config_dir: it holds files bob-shim does not know"
+    fi
+  fi
+  if old_link_ours; then
+    rm "$old_link"
+    echo "Removed $old_link, from bob-herdr"
+  fi
+}
+
 usage() {
   cat <<EOF
-Usage: bob-herdr <command>
+Usage: bob-shim <command>
 
 Commands:
   install [--auto-approve | --no-auto-approve]
           [--api-key-command <command> | --no-api-key-command]
-              Link bob-herdr and the bob shim into $bin_dir, add the
+              Link bob-shim and the bob shim into $bin_dir, add the
               status hooks to Bob's settings, and add Bob to the Herdr app.
               --auto-approve makes the shim start interactive Bobs with
               --auto-approve; --no-auto-approve stops that.
@@ -89,14 +133,16 @@ icon_source() {
   printf '%s\n' "$root/share/bob.svg"
 }
 
-# Links $bin_dir/<name> to bin/<name> here. A broken link is replaced; a
-# file or a working link to anything else is left alone.
+# Links $bin_dir/<name> to bin/<name> here. A broken link, or a link to
+# another copy of the shim, such as one from bob-herdr, is replaced; a file
+# or a working link to anything else is left alone.
 link() {
   name=$1
   target="$root/bin/$name"
   dest="$bin_dir/$name"
-  if [ -e "$dest" ] && [ "$(realpath "$dest")" != "$target" ]; then
-    echo "Skipped $dest: it is not a bob-herdr link. Remove it and run install again."
+  if [ -e "$dest" ] && [ "$(realpath "$dest")" != "$target" ] &&
+    ! { [ -L "$dest" ] && head -c 512 "$dest" 2>/dev/null | grep -q -E 'bob shim from bob-(shim|herdr)'; }; then
+    echo "Skipped $dest: it is not a bob-shim link. Remove it and run install again."
     return
   fi
   ln -sfn "$target" "$dest"
@@ -142,14 +188,14 @@ install() {
             # Most likely another option, with the command left out.
             case $key_command in
               -*)
-                echo "bob-herdr: --api-key-command takes a command, not $key_command; write --api-key-command=<command> for a command that starts with -" >&2
+                echo "bob-shim: --api-key-command takes a command, not $key_command; write --api-key-command=<command> for a command that starts with -" >&2
                 exit 2
                 ;;
             esac
             ;;
         esac
         [ -n "$key_command" ] || {
-          echo "bob-herdr: --api-key-command needs a command" >&2
+          echo "bob-shim: --api-key-command needs a command" >&2
           exit 2
         }
         ;;
@@ -188,7 +234,8 @@ install() {
   esac
 
   mkdir -p "$bin_dir"
-  link bob-herdr
+  migrate
+  link bob-shim
   link bob
   if [ "$(command -v bob 2>/dev/null || :)" != "$bin_dir/bob" ]; then
     echo "Warning: bob runs $(command -v bob 2>/dev/null || echo nothing), not the shim. Put $bin_dir ahead of it on PATH."
@@ -198,9 +245,9 @@ install() {
   # skipped. An older Bob does not know all their events, and Bob ignores
   # every hook in a settings file that names an event it does not know.
   if bob_too_old; then
-    echo "Skipped the status hooks: Bob $bob_version is older than 2.1.0, which bob-herdr needs. Update Bob and run install again."
+    echo "Skipped the status hooks: Bob $bob_version is older than 2.1.0, which bob-shim needs. Update Bob and run install again."
   else
-    config hooks-add "$bob_settings" "\"$root/bin/bob-herdr\" hook"
+    config hooks-add "$bob_settings" "\"$root/bin/bob-shim\" hook"
     echo "Added the status hooks to $bob_settings"
   fi
 
@@ -232,11 +279,12 @@ install() {
     icon=$(icon_source)
     tint=false
     [ "$icon" = "$root/share/bob.svg" ] && tint=true
-    mkdir -p "$app_home/bob-herdr"
-    cp "$icon" "$app_home/bob-herdr/bob.svg"
+    mkdir -p "$app_home/bob-shim"
+    cp "$icon" "$app_home/bob-shim/bob.svg"
     # The full path: the app starts agents through herdr-core, whose PATH
     # may predate yours and find the real Bob first.
-    config program-add "$app_home/programs.json" bob-herdr/bob.svg "$tint" "$bin_dir/bob"
+    config program-add "$app_home/programs.json" bob-shim/bob.svg "$tint" "$bin_dir/bob"
+    rm -rf "$old_app_dir"
     echo "Added IBM Bob to $app_home/programs.json"
   else
     echo "Skipped the Herdr app: $app_home does not exist"
@@ -259,7 +307,11 @@ install() {
 
 uninstall() {
   unlink_ours bob
-  unlink_ours bob-herdr
+  unlink_ours bob-shim
+  if old_link_ours; then
+    rm "$old_link"
+    echo "Removed $old_link"
+  fi
   config hooks-remove "$bob_settings"
   echo "Removed the status hooks from $bob_settings"
   if [ -e "$auto_approve_file" ]; then
@@ -274,16 +326,16 @@ uninstall() {
     rm "$options_file"
     echo "Removed $options_file"
   fi
-  [ -n "${BOB_HERDR_OPTIONS:-}" ] || rmdir "$(dirname "$options_file")" 2>/dev/null || :
+  [ -n "${BOB_SHIM_OPTIONS:-}" ] || rmdir "$(dirname "$options_file")" 2>/dev/null || :
   if [ -d "$app_home" ]; then
     config program-remove "$app_home/programs.json"
-    rm -rf "$app_home/bob-herdr"
+    rm -rf "$app_home/bob-shim" "$old_app_dir"
     echo "Removed IBM Bob from $app_home/programs.json"
   fi
 }
 
 status() {
-  for name in bob-herdr bob; do
+  for name in bob-shim bob; do
     dest="$bin_dir/$name"
     if [ -L "$dest" ] && [ "$(realpath "$dest" 2>/dev/null)" = "$root/bin/$name" ]; then
       echo "$name: linked at $dest"
@@ -310,7 +362,7 @@ status() {
     echo "API key command: off"
   fi
   if bob_too_old; then
-    echo "Bob version: $bob_version (bob-herdr needs 2.1.0 or later)"
+    echo "Bob version: $bob_version (bob-shim needs 2.1.0 or later)"
   else
     echo "Bob version: ${bob_version:-unknown}"
   fi
@@ -321,6 +373,12 @@ status() {
   else
     echo "Herdr app: not installed"
   fi
+  left=
+  [ ! -d "$old_config_dir" ] || left="$left $old_config_dir"
+  ! old_link_ours || left="$left $old_link"
+  [ ! -d "$old_app_dir" ] || left="$left $old_app_dir"
+  ! old_hooks || left="$left hooks in $bob_settings"
+  [ -z "$left" ] || echo "Left from bob-herdr:$left. Run install to move or remove them."
 }
 
 case ${1:-} in

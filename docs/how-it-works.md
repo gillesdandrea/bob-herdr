@@ -1,6 +1,6 @@
 # How it works
 
-bob-herdr reports Bob's status to the terminal as
+bob-shim reports Bob's status to the terminal as
 [OSC 7501](https://superlogical.com/rex/docs/build/program-status), which
 herdr-core and Rex read. Two parts send the reports: Bob's hooks, and a shim that
 stands in for the `bob` command.
@@ -8,7 +8,7 @@ stands in for the `bob` command.
 ## The hooks
 
 `install` adds seven hook entries to Bob's settings. Each one runs
-`bob-herdr hook`, which reads the event and writes one report.
+`bob-shim hook`, which reads the event and writes one report.
 
 | Bob event | Report |
 |---|---|
@@ -22,7 +22,7 @@ stands in for the `bob` command.
 
 A message is one line of at most 100 characters.
 
-Bob waits for each hook, so `bob-herdr hook` does as little as it can. When
+Bob waits for each hook, so `bob-shim hook` does as little as it can. When
 reports are off it starts no process. When they are on it starts one, a
 `node` script, with a timeout of 10 seconds. The report goes to the terminal
 itself, not to the hook's output, which Bob would read as an answer.
@@ -39,7 +39,7 @@ Inside an hc terminal or a Rex block it also reports what the hooks cannot.
 **At launch.** The shim reads Bob's screen about twice a second, with
 `hc read` in an hc terminal and `rex capture` in a Rex block, until Bob's
 input box is on screen, for about
-`BOB_HERDR_READY_TIMEOUT` seconds at most. In Rex, each look copies the
+`BOB_SHIM_READY_TIMEOUT` seconds at most. In Rex, each look copies the
 block's whole scrollback, so while the trust or sign-in question is on
 screen the shim looks only every 2.5 seconds. It looks for three texts:
 
@@ -73,7 +73,7 @@ status left by an earlier program in the same pane.
 Before each report, the shim checks that Bob is still running.
 
 The shim does not ask the terminal for the current status, which OSC 7501
-has no way to do. It passes Bob a folder, `BOB_HERDR_STATE`, and each
+has no way to do. It passes Bob a folder, `BOB_SHIM_STATE`, and each
 report, from a hook or from the shim, is also kept there as `last`. From it
 the shim knows whether a hook has already reported working or blocked, and
 whether a blocked report it is about to clear is still its own.
@@ -85,7 +85,7 @@ hold a prompt. A word is a prompt unless it is an option, the value of an
 option, or the name of one of Bob's commands.
 
 `install` reads the options that take a value from `bob --help` and
-`bob chat --help`, and records them in `~/.config/bob-herdr/value-options`,
+`bob chat --help`, and records them in `~/.config/bob-shim/value-options`,
 or under `$XDG_CONFIG_HOME` when that is set. A second line holds the
 options that take none, which the resume command needs. The shim adds them to the
 options of Bob 2.1.0, which it carries itself. If a later Bob adds such an
@@ -95,7 +95,7 @@ that.
 
 ## Resume
 
-In a terminal that sets `OSC7577_TOKEN`, bob-herdr reports how to resume Bob
+In a terminal that sets `OSC7577_TOKEN`, bob-shim reports how to resume Bob
 as [OSC 7577](https://superlogical.com/rex/docs/build/program-resume), the
 Program Resume Protocol. Each report carries the command, Bob's working
 directory, the shim's process id, the time, and a SHA-256 hash of the report
@@ -105,7 +105,7 @@ when that process exits on its own.
 The shim takes the token out of the environment before it starts Bob and
 keeps it in its own memory, so only the shim reports. It reports a fresh
 Bob, or the task given with `-r`, before Bob starts. Bob's hooks then hand
-it the task: they write it to `BOB_HERDR_STATE/task` and send the shim
+it the task: they write it to `BOB_SHIM_STATE/task` and send the shim
 `SIGUSR1`, and the shim reports it.
 
 | Bob event | Report |
@@ -119,7 +119,7 @@ task that has none. A task id that is not letters, digits, `_` and `-`
 removes the record. So a command Bob runs, which can write that file too,
 can change the task the record names or remove it, but not the command.
 
-The shim also drops a `BOB_HERDR_STATE` it inherits: that one belongs to a
+The shim also drops a `BOB_SHIM_STATE` it inherits: that one belongs to a
 Bob that started this one, such as a `bob -p` run as a tool, and this Bob's
 hooks must not report as that Bob.
 
@@ -146,11 +146,11 @@ since it cannot tell that value from a prompt.
 
 | Change | Where |
 |---|---|
-| Links to `bob-herdr` and the shim | `~/.local/bin` |
+| Links to `bob-shim` and the shim | `~/.local/bin` |
 | Seven hook entries; your other hooks stay. `SessionStart` matches `clear`, `resume` and `compact` | `~/.bob/settings/settings.json` |
-| Bob's options: those that take a value, then those that take none | `~/.config/bob-herdr/value-options` |
-| A `bob` entry and an icon, when the Herdr app is installed | `~/.config/herdr-app/programs.json` and `~/.config/herdr-app/bob-herdr/` |
-| The command that prints Bob's API key, with `--api-key-command` | `~/.config/bob-herdr/api-key-command` |
+| Bob's options: those that take a value, then those that take none | `~/.config/bob-shim/value-options` |
+| A `bob` entry and an icon, when the Herdr app is installed | `~/.config/herdr-app/programs.json` and `~/.config/herdr-app/bob-shim/` |
+| The command that prints Bob's API key, with `--api-key-command` | `~/.config/bob-shim/api-key-command` |
 
 The app entry starts the shim by its full path, because the app starts
 agents through herdr-core, whose `PATH` may find the real Bob first. The

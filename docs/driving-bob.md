@@ -2,7 +2,7 @@
 
 `hc` is the command of [herdr-core](https://herdr.dev/core/). It starts a
 program in a terminal that keeps running, and lets you or another agent wait
-for it, read its screen and type into it. With bob-herdr installed, `hc`
+for it, read its screen and type into it. With bob-shim installed, `hc`
 also knows Bob's status.
 
 ## Start Bob and wait for it
