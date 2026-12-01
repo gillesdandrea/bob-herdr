@@ -117,10 +117,11 @@ git clone https://github.com/gillesdandrea/bob-herdr.git
 bob-herdr/bin/bob-herdr install
 ```
 
-`install` makes four changes, and a fifth with `--auto-approve` (see
-[Approve without asking](#approve-without-asking)). Running it again is
-safe: it only reads Bob's options afresh, and keeps your auto-approve
-choice.
+`install` makes four changes, and one more each with `--auto-approve` (see
+[Approve without asking](#approve-without-asking)) and `--api-key-command`
+(see [Give Bob its API key](#give-bob-its-api-key)). Running it again is
+safe: it only reads Bob's options afresh, and keeps your auto-approve and
+API key command choices.
 
 1. It links `bob-herdr` and the `bob` shim into `~/.local/bin`. That folder
    must come before the real `bob` on your `PATH`: see
@@ -195,6 +196,48 @@ The flag is added only where Bob takes it: `bob` and `bob chat`, not
 `bob -p`, `bob run`, `bob mcp`, `bob extension`, `bob acp`, `--help` or
 `--list-tasks`. Bob approves only what its safety rules allow, and in a
 folder you do not trust it still asks.
+
+## Give Bob its API key
+
+The shim can fetch Bob's API key from a command, so that every Bob has it,
+however it is started:
+
+```sh
+bob-herdr install --api-key-command 'op read "op://Private/IBM Bob/credential"'
+bob-herdr install --no-api-key-command    # off, the default
+```
+
+Bob reads its key from `BOB_API_KEY`, or the older `BOBSHELL_API_KEY`, in
+its environment. A Bob that `hc run`, a template, the app's menu or another
+agent starts gets that program's environment, not your shell's. Without a
+key there, Bob shows its sign-in screen, and `bob -p` fails.
+
+When Bob has neither variable, the shim runs the command and gives Bob the
+first line it prints as `BOB_API_KEY`. Any command that prints the key
+works:
+
+| Key in | Command |
+|---|---|
+| 1Password | `op read "op://Private/IBM Bob/credential"` |
+| macOS Keychain | `security find-generic-password -s ibm-bob -w` |
+| pass | `pass show ibm/bob` |
+| A file | `cat ~/.secrets/bob-key` |
+
+`install` writes the command to `~/.config/bob-herdr/api-key-command`,
+readable by you only. The shim runs it with `sh` before Bob starts, except
+for `--help`, `--version`, `--show-license`, `--list-tasks`, `bob mcp` and
+`bob extension`, which need no key. It skips the command, with a warning,
+when the file, or the file it links to, is not yours or others can write it. If the command fails or prints
+nothing, the shim warns and Bob starts without a key.
+
+The command runs on every launch of a Bob without a key of its own. A slow
+command, or one that waits for you to unlock a password manager, delays
+each of them, including a Bob an agent starts while you are away. Prefer a
+command that answers without asking, such as `security` with your login
+keychain, or `op` with a 1Password service account.
+
+Bob passes its environment on, so its hooks and the commands it runs see
+the key, as they do when it comes from your shell.
 
 ## More
 

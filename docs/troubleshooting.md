@@ -76,8 +76,23 @@ install does not depend on the Node version.
 
 The herdr-core server has its own environment, taken from the shell that
 started it. If you sign in to Bob with an API key in an environment
-variable, the server may not have it. Run `hc server restart` from a shell
-that has the key, or sign in to Bob with `/login`.
+variable, the server may not have it. Have the shim fetch the key with
+`bob-herdr install --api-key-command <command>` (see
+[Give Bob its API key](../README.md#give-bob-its-api-key)), run
+`hc server restart` from a shell that has the key, or sign in to Bob with
+`/login`.
+
+If `bob-herdr status` shows an API key command and Bob still asks, check
+two things:
+
+- The terminal runs the shim. A bare `bob` in an `hc run` terminal can run
+  the real Bob, which never runs the command: call `~/.local/bin/bob`. See
+  [Drive Bob with hc](driving-bob.md#why-the-full-path).
+- The command works. Run
+  `env -u BOB_API_KEY -u BOBSHELL_API_KEY ~/.local/bin/bob -p hello`. A line
+  that starts with `bob-herdr:` says whether the shim skipped the command,
+  or the command failed or printed nothing. Without that line, the command
+  printed a key that Bob rejects.
 
 ## Bob starts with a prompt but shows idle, or the reverse
 

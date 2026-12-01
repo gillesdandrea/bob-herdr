@@ -81,12 +81,53 @@ while [ "$index" -lt "$count" ]; do
   set -- "$@" "$arg"
 done
 
+# `bob-herdr install --api-key-command <command>` leaves the command in the
+# file `api-key-command`, next to Bob's options. When Bob has no key in its
+# environment, BOB_API_KEY or BOBSHELL_API_KEY, the shim runs that command
+# and gives Bob the first line it prints as BOB_API_KEY. Like auto-approve,
+# this holds however the shim is started, whatever its environment. A key
+# from the environment wins. Bob needs none for help, version, its license,
+# its task list, or `mcp` and `extension`, which manage its settings, so the
+# command does not run for them. The file runs as code, so the shim runs it
+# only when it is a regular file, or a link to one, that you own and nobody
+# else can write.
+api_key_command_file=$(dirname "$options_file")/api-key-command
+load_api_key() {
+  [ -z "${BOB_API_KEY:-}" ] && [ -z "${BOBSHELL_API_KEY:-}" ] || return 0
+  [ -e "$api_key_command_file" ] || return 0
+  if [ -z "$(find -L "$api_key_command_file" -prune -type f -user "$(id -u)" ! -perm -020 ! -perm -002 2>/dev/null)" ]; then
+    echo "bob-herdr: skipped the API key command in $api_key_command_file: it must be a file you own that nobody else can write" >&2
+    return 0
+  fi
+  api_key_command=$(cat "$api_key_command_file")
+  [ -n "$api_key_command" ] || return 0
+  if ! api_key=$(sh -c "$api_key_command" </dev/null); then
+    echo "bob-herdr: the API key command failed; Bob starts without a key" >&2
+    return 0
+  fi
+  nl='
+'
+  api_key=${api_key%%"$nl"*}
+  api_key=${api_key%"${api_key##*[![:space:]]}"}
+  if [ -z "$api_key" ]; then
+    echo "bob-herdr: the API key command printed no key; Bob starts without a key" >&2
+    return 0
+  fi
+  BOB_API_KEY=$api_key
+  export BOB_API_KEY
+  unset api_key
+}
+
 # Help, version, a headless prompt and Bob's listings, anywhere before `--`,
 # run as they are.
 for arg do
   case $arg in
     --) break ;;
-    -p | --prompt | --prompt=* | -h | --help | -v | --version | --list-tasks | --list-tasks=* | --show-license)
+    -h | --help | -v | --version | --list-tasks | --list-tasks=* | --show-license)
+      exec "$bob" "$@"
+      ;;
+    -p | --prompt | --prompt=*)
+      load_api_key
       exec "$bob" "$@"
       ;;
   esac
@@ -203,7 +244,11 @@ for arg do
   if [ -z "$word" ]; then
     word=1
     case $arg in
-      run | mcp | extension | acp) exec "$bob" "$@" ;;
+      run | acp)
+        load_api_key
+        exec "$bob" "$@"
+        ;;
+      mcp | extension) exec "$bob" "$@" ;;
       chat)
         if [ -z "$rest" ]; then chat_at=$index; else chat_rest_at=$index; fi
         continue
@@ -245,6 +290,8 @@ if [ -n "$auto_approve" ]; then
     done
   fi
 fi
+
+load_api_key
 
 status=
 status_enabled && status=1

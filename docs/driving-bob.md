@@ -42,7 +42,9 @@ Bob, without the shim.
 `hc server restart`, run from a shell with your current `PATH`, gives the
 server that `PATH`. Running terminals and their programs keep going. The
 server takes the whole environment of the shell that restarts it, including
-a Bob API key if that shell has one.
+a Bob API key if that shell has one. To give every Bob its key whatever the
+server's environment, see
+[Give Bob its API key](../README.md#give-bob-its-api-key).
 
 Panes in the Herdr app run your shell, which sets its own `PATH`, so a bare
 `bob` works there.

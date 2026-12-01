@@ -35,7 +35,14 @@ app_home=${BOB_HERDR_APP_HOME:-$HOME/.config/herdr-app}
 options_file=${BOB_HERDR_OPTIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr/value-options}
 # Present when the shim adds --auto-approve to Bob's interactive sessions.
 auto_approve_file=$(dirname "$options_file")/auto-approve
+# Present when the shim gets Bob's API key from a command, which it holds.
+api_key_command_file=$(dirname "$options_file")/api-key-command
 config() { node "$root/lib/config.mjs" "$@"; }
+# Succeeds when the shim would run the API key command: the file, or the
+# file a link points to, is yours and nobody else can write it.
+api_key_command_safe() {
+  [ -n "$(find -L "$api_key_command_file" -prune -type f -user "$(id -u)" ! -perm -020 ! -perm -002 2>/dev/null)" ]
+}
 
 usage() {
   cat <<EOF
@@ -43,11 +50,15 @@ Usage: bob-herdr <command>
 
 Commands:
   install [--auto-approve | --no-auto-approve]
+          [--api-key-command <command> | --no-api-key-command]
               Link bob-herdr and the bob shim into $bin_dir, add the
               status hooks to Bob's settings, and add Bob to the Herdr app.
               --auto-approve makes the shim start interactive Bobs with
-              --auto-approve; --no-auto-approve stops that. Without either,
-              the current choice stays.
+              --auto-approve; --no-auto-approve stops that.
+              --api-key-command makes the shim run <command> for Bob's API
+              key when Bob has none in its environment;
+              --no-api-key-command stops that. Without these options, the
+              current choices stay.
   uninstall   Remove what install added
   status      Show what is installed and which bob runs
   hook        Report a Bob hook event as OSC 7501 and OSC 7577 (Bob runs this)
@@ -101,26 +112,79 @@ unlink_ours() {
 }
 
 install() {
-  case ${1:-} in
-    '' | --auto-approve | --no-auto-approve) ;;
-    *)
-      usage >&2
-      exit 2
-      ;;
-  esac
-  [ $# -le 1 ] || {
-    usage >&2
-    exit 2
-  }
+  approve_choice=
+  key_choice=
+  key_command=
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --auto-approve | --no-auto-approve)
+        [ -z "$approve_choice" ] || {
+          usage >&2
+          exit 2
+        }
+        approve_choice=$1
+        ;;
+      --api-key-command | --api-key-command=*)
+        [ -z "$key_choice" ] || {
+          usage >&2
+          exit 2
+        }
+        key_choice=set
+        case $1 in
+          *=*) key_command=${1#*=} ;;
+          *)
+            [ $# -ge 2 ] || {
+              usage >&2
+              exit 2
+            }
+            shift
+            key_command=$1
+            # Most likely another option, with the command left out.
+            case $key_command in
+              -*)
+                echo "bob-herdr: --api-key-command takes a command, not $key_command; write --api-key-command=<command> for a command that starts with -" >&2
+                exit 2
+                ;;
+            esac
+            ;;
+        esac
+        [ -n "$key_command" ] || {
+          echo "bob-herdr: --api-key-command needs a command" >&2
+          exit 2
+        }
+        ;;
+      --no-api-key-command)
+        [ -z "$key_choice" ] || {
+          usage >&2
+          exit 2
+        }
+        key_choice=unset
+        ;;
+      *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+    shift
+  done
 
-  # The choice comes first, so that a later step that fails leaves it
-  # applied: the shim reads the file on every launch.
-  case ${1:-} in
+  # The choices come first, so that a later step that fails leaves them
+  # applied: the shim reads both files on every launch.
+  case $approve_choice in
     --auto-approve)
       mkdir -p "$(dirname "$auto_approve_file")"
       : >"$auto_approve_file"
       ;;
     --no-auto-approve) rm -f "$auto_approve_file" ;;
+  esac
+  # The shim runs the file's text, so only you may write it.
+  case $key_choice in
+    set)
+      mkdir -p "$(dirname "$api_key_command_file")"
+      rm -f "$api_key_command_file"
+      (umask 077 && printf '%s\n' "$key_command" >"$api_key_command_file")
+      ;;
+    unset) rm -f "$api_key_command_file" ;;
   esac
 
   mkdir -p "$bin_dir"
@@ -183,6 +247,14 @@ install() {
   else
     echo "Auto-approve: off. Bob asks as usual; install --auto-approve turns it on."
   fi
+
+  if [ -e "$api_key_command_file" ] && ! api_key_command_safe; then
+    echo "API key command: skipped. The shim runs $api_key_command_file only when it is yours and nobody else can write it."
+  elif [ -e "$api_key_command_file" ]; then
+    echo "API key command: on, in $api_key_command_file. A Bob with no key in its environment gets the one it prints."
+  else
+    echo "API key command: off. Bob takes its key from its environment; install --api-key-command <command> sets one."
+  fi
 }
 
 uninstall() {
@@ -193,6 +265,10 @@ uninstall() {
   if [ -e "$auto_approve_file" ]; then
     rm -f "$auto_approve_file"
     echo "Removed $auto_approve_file"
+  fi
+  if [ -e "$api_key_command_file" ]; then
+    rm -f "$api_key_command_file"
+    echo "Removed $api_key_command_file"
   fi
   if [ -f "$options_file" ]; then
     rm "$options_file"
@@ -225,6 +301,13 @@ status() {
     echo "Auto-approve: on, in $auto_approve_file"
   else
     echo "Auto-approve: off"
+  fi
+  if [ -e "$api_key_command_file" ] && ! api_key_command_safe; then
+    echo "API key command: skipped, $api_key_command_file must be yours and writable by you only"
+  elif [ -e "$api_key_command_file" ]; then
+    echo "API key command: on, in $api_key_command_file"
+  else
+    echo "API key command: off"
   fi
   if bob_too_old; then
     echo "Bob version: $bob_version (bob-herdr needs 2.1.0 or later)"
