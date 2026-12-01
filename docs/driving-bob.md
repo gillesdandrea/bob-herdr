@@ -49,6 +49,9 @@ server's environment, see
 Panes in the Herdr app run your shell, which sets its own `PATH`, so a bare
 `bob` works there.
 
+`~/.local/bin/bob-shim run` works the same as `~/.local/bin/bob`, with the
+same arguments.
+
 ## Read the status
 
 `hc get fix --json` holds the status under `status`:

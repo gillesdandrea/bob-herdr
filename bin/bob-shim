@@ -29,6 +29,13 @@ fi
 self=$(realpath "$0")
 root=$(dirname "$(dirname "$self")")
 
+# `bob-shim run [args]` runs Bob through the shim without the `bob` link,
+# for `hc run`, templates and agents that find bob-shim on their PATH.
+if [ "${1:-}" = run ]; then
+  shift
+  exec "$root/bin/bob" "$@"
+fi
+
 bin_dir=${BOB_SHIM_BIN_DIR:-$HOME/.local/bin}
 bob_settings=${BOB_SHIM_BOB_SETTINGS:-$HOME/.bob/settings/settings.json}
 app_home=${BOB_SHIM_APP_HOME:-$HOME/.config/herdr-app}
@@ -46,7 +53,7 @@ api_key_command_safe() {
 
 # What bob-herdr, this project's former name, left: its options folder, its
 # own link, and the app's icon folder. Its hooks and app entry are replaced
-# like ours (see lib/config.mjs). install moves or removes the rest, and
+# like ours (see lib/config.mjs). enable moves or removes the rest, and
 # status reports it.
 old_config_dir=${XDG_CONFIG_HOME:-$HOME/.config}/bob-herdr
 old_link=$bin_dir/bob-herdr
@@ -59,7 +66,7 @@ old_link_ours() {
   esac
   return 1
 }
-# Hooks that still run bob-herdr, from a clone that install has not seen.
+# Hooks that still run bob-herdr, from a clone that enable has not seen.
 old_hooks() {
   [ -f "$bob_settings" ] && grep -q 'bin/bob-herdr' "$bob_settings"
 }
@@ -93,8 +100,8 @@ usage() {
 Usage: bob-shim <command>
 
 Commands:
-  install [--auto-approve | --no-auto-approve]
-          [--api-key-command <command> | --no-api-key-command]
+  enable [--auto-approve | --no-auto-approve]
+         [--api-key-command <command> | --no-api-key-command]
               Link bob-shim and the bob shim into $bin_dir, add the
               status hooks to Bob's settings, and add Bob to the Herdr app.
               --auto-approve makes the shim start interactive Bobs with
@@ -103,9 +110,14 @@ Commands:
               key when Bob has none in its environment;
               --no-api-key-command stops that. Without these options, the
               current choices stay.
-  uninstall   Remove what install added
-  status      Show what is installed and which bob runs
+  disable     Remove what enable added. Run it before you uninstall
+              bob-shim.
+  run [args]  Run Bob through the shim, with Bob's own arguments, without
+              the bob link
+  status      Show what is enabled and which bob runs
   hook        Report a Bob hook event as OSC 7501 and OSC 7577 (Bob runs this)
+
+install and uninstall are other names for enable and disable.
 EOF
 }
 
@@ -142,7 +154,7 @@ link() {
   dest="$bin_dir/$name"
   if [ -e "$dest" ] && [ "$(realpath "$dest")" != "$target" ] &&
     ! { [ -L "$dest" ] && head -c 512 "$dest" 2>/dev/null | grep -q -E 'bob shim from bob-(shim|herdr)'; }; then
-    echo "Skipped $dest: it is not a bob-shim link. Remove it and run install again."
+    echo "Skipped $dest: it is not a bob-shim link. Remove it and run enable again."
     return
   fi
   ln -sfn "$target" "$dest"
@@ -157,7 +169,7 @@ unlink_ours() {
   fi
 }
 
-install() {
+enable() {
   approve_choice=
   key_choice=
   key_command=
@@ -245,7 +257,7 @@ install() {
   # skipped. An older Bob does not know all their events, and Bob ignores
   # every hook in a settings file that names an event it does not know.
   if bob_too_old; then
-    echo "Skipped the status hooks: Bob $bob_version is older than 2.1.0, which bob-shim needs. Update Bob and run install again."
+    echo "Skipped the status hooks: Bob $bob_version is older than 2.1.0, which bob-shim needs. Update Bob and run enable again."
   else
     config hooks-add "$bob_settings" "\"$root/bin/bob-shim\" hook"
     echo "Added the status hooks to $bob_settings"
@@ -293,7 +305,7 @@ install() {
   if [ -e "$auto_approve_file" ]; then
     echo "Auto-approve: on. Interactive Bobs start with --auto-approve; bob --no-auto-approve asks as usual."
   else
-    echo "Auto-approve: off. Bob asks as usual; install --auto-approve turns it on."
+    echo "Auto-approve: off. Bob asks as usual; enable --auto-approve turns it on."
   fi
 
   if [ -e "$api_key_command_file" ] && ! api_key_command_safe; then
@@ -301,11 +313,11 @@ install() {
   elif [ -e "$api_key_command_file" ]; then
     echo "API key command: on, in $api_key_command_file. A Bob with no key in its environment gets the one it prints."
   else
-    echo "API key command: off. Bob takes its key from its environment; install --api-key-command <command> sets one."
+    echo "API key command: off. Bob takes its key from its environment; enable --api-key-command <command> sets one."
   fi
 }
 
-uninstall() {
+disable() {
   unlink_ours bob
   unlink_ours bob-shim
   if old_link_ours; then
@@ -378,15 +390,15 @@ status() {
   ! old_link_ours || left="$left $old_link"
   [ ! -d "$old_app_dir" ] || left="$left $old_app_dir"
   ! old_hooks || left="$left hooks in $bob_settings"
-  [ -z "$left" ] || echo "Left from bob-herdr:$left. Run install to move or remove them."
+  [ -z "$left" ] || echo "Left from bob-herdr:$left. Run enable to move or remove them."
 }
 
 case ${1:-} in
-  install)
+  enable | install)
     shift
-    install "$@"
+    enable "$@"
     ;;
-  uninstall) uninstall ;;
+  disable | uninstall) disable ;;
   status) status ;;
   -h | --help | help) usage ;;
   *)

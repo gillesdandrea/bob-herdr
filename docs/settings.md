@@ -33,11 +33,11 @@ Change these when a Bob release rewords its screens.
 The input box line of Bob 2.1.0 reads
 `Build Anything, @ for context, / for commands, $ for skills`.
 
-## Where install writes
+## Where enable writes
 
 | Variable | Default | Effect |
 |---|---|---|
-| `BOB_SHIM_BIN_DIR` | `~/.local/bin` | Where `install` creates the links |
-| `BOB_SHIM_BOB_SETTINGS` | `~/.bob/settings/settings.json` | The Bob settings file that `install` edits |
-| `BOB_SHIM_OPTIONS` | `~/.config/bob-shim/value-options`, under `$XDG_CONFIG_HOME` when that is set | The file that holds Bob's options: those that take a value on its first line, those that take none on its second. `install` overwrites it and `uninstall` deletes it. The shim reads it too, so set it for both. The file `auto-approve` in the same folder, written by `install --auto-approve`, turns auto-approve on. The file `api-key-command`, written by `install --api-key-command`, holds the command that prints Bob's API key. |
-| `BOB_SHIM_APP_HOME` | `~/.config/herdr-app` | The Herdr app folder that `install` edits |
+| `BOB_SHIM_BIN_DIR` | `~/.local/bin` | Where `enable` creates the links |
+| `BOB_SHIM_BOB_SETTINGS` | `~/.bob/settings/settings.json` | The Bob settings file that `enable` edits |
+| `BOB_SHIM_OPTIONS` | `~/.config/bob-shim/value-options`, under `$XDG_CONFIG_HOME` when that is set | The file that holds Bob's options: those that take a value on its first line, those that take none on its second. `enable` overwrites it and `disable` deletes it. The shim reads it too, so set it for both. The file `auto-approve` in the same folder, written by `install --auto-approve`, turns auto-approve on. The file `api-key-command`, written by `install --api-key-command`, holds the command that prints Bob's API key. |
+| `BOB_SHIM_APP_HOME` | `~/.config/herdr-app` | The Herdr app folder that `enable` edits |
