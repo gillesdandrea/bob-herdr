@@ -112,6 +112,17 @@ install() {
     usage >&2
     exit 2
   }
+
+  # The choice comes first, so that a later step that fails leaves it
+  # applied: the shim reads the file on every launch.
+  case ${1:-} in
+    --auto-approve)
+      mkdir -p "$(dirname "$auto_approve_file")"
+      : >"$auto_approve_file"
+      ;;
+    --no-auto-approve) rm -f "$auto_approve_file" ;;
+  esac
+
   mkdir -p "$bin_dir"
   link bob-herdr
   link bob
@@ -167,13 +178,6 @@ install() {
     echo "Skipped the Herdr app: $app_home does not exist"
   fi
 
-  case ${1:-} in
-    --auto-approve)
-      mkdir -p "$(dirname "$auto_approve_file")"
-      : >"$auto_approve_file"
-      ;;
-    --no-auto-approve) rm -f "$auto_approve_file" ;;
-  esac
   if [ -e "$auto_approve_file" ]; then
     echo "Auto-approve: on. Interactive Bobs start with --auto-approve; bob --no-auto-approve asks as usual."
   else
@@ -192,9 +196,9 @@ uninstall() {
   fi
   if [ -f "$options_file" ]; then
     rm "$options_file"
-    [ -n "${BOB_HERDR_OPTIONS:-}" ] || rmdir "$(dirname "$options_file")" 2>/dev/null || :
     echo "Removed $options_file"
   fi
+  [ -n "${BOB_HERDR_OPTIONS:-}" ] || rmdir "$(dirname "$options_file")" 2>/dev/null || :
   if [ -d "$app_home" ]; then
     config program-remove "$app_home/programs.json"
     rm -rf "$app_home/bob-herdr"
