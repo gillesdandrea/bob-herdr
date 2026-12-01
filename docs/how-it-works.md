@@ -150,6 +150,7 @@ since it cannot tell that value from a prompt.
 | Seven hook entries; your other hooks stay. `SessionStart` matches `clear`, `resume` and `compact` | `~/.bob/settings/settings.json` |
 | Bob's options: those that take a value, then those that take none | `~/.config/bob-herdr/value-options` |
 | A `bob` entry and an icon, when the Herdr app is installed | `~/.config/herdr-app/programs.json` and `~/.config/herdr-app/bob-herdr/` |
+| The command that prints Bob's API key, with `--api-key-command` | `~/.config/bob-herdr/api-key-command` |
 
 The app entry starts the shim by its full path, because the app starts
 agents through herdr-core, whose `PATH` may find the real Bob first. The
@@ -161,4 +162,4 @@ fields, such as a custom `run`, and only replaces the icon.
 every hook in a settings file that names an event it does not know, yours
 included.
 
-`uninstall` removes all four, and leaves your own hooks and app entries.
+`uninstall` removes all of these, and leaves your own hooks and app entries.
