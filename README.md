@@ -109,21 +109,23 @@ it: finding Bob's input box, and finding its trust and sign-in questions.
   skips its hooks for them.
 - [herdr-core](https://herdr.dev/core/) (`hc`), or Rex with its `rex`
   command on your `PATH`. The Herdr app is optional.
-- Node, which Bob also needs.
+- Node, which Bob also needs, and [bun](https://bun.sh) to install
+  bob-shim.
 - macOS 13 or later, or Linux. The scripts call `realpath`, which older macOS
   versions do not have.
 
 ## Install
 
 ```sh
-bun add -g bob-shim      # or: npm install -g bob-shim
+bun add -g bob-shim
 bob-shim enable
 ```
 
-Prefer bun. The hooks and links point into the installed package, and npm
-under a version manager such as mise or asdf installs it for one Node
-version: a Node upgrade then breaks them until you install and enable
-again. Do not use `npx` or `bunx`, which run a temporary copy; `enable`
+Install it with bun, not npm. The hooks and links point into the installed
+package. bun keeps global packages in `~/.bun/install/global`, whatever
+the Node version. npm under a version manager such as mise or asdf installs
+them for one Node version, so a Node upgrade would break the hooks. Do not
+use `bunx` or `npx` either: they run a temporary copy, and `enable`
 refuses it.
 
 `enable` makes four changes, and one more each with `--auto-approve` (see
@@ -152,15 +154,14 @@ bob-shim disable   # remove the links, the hooks, the options and the app entry
 `install` and `uninstall` still work, as other names for `enable` and
 `disable`.
 
-To update, run `bun add -g bob-shim@latest` or
-`npm install -g bob-shim@latest`, then `bob-shim enable`. Run `enable`
-again after an update of Bob too: it adds hook entries that a new version
-needs, and reads Bob's options again.
+To update, run `bun add -g bob-shim@latest`, then `bob-shim enable`. Run
+`enable` again after an update of Bob too: it adds hook entries that a new
+version needs, and reads Bob's options again.
 
 To remove bob-shim, run `bob-shim disable` first, then
-`bun remove -g bob-shim` or `npm uninstall -g bob-shim`. The package
-manager does not run `disable` for you. Without it, Bob's hooks still point
-to the removed package, and Bob runs a missing command on every event.
+`bun remove -g bob-shim`. bun does not run `disable` for you. Without it,
+Bob's hooks still point to the removed package, and Bob runs a missing
+command on every event.
 
 ### From a clone
 
