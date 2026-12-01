@@ -1,0 +1,45 @@
+{
+  "name": "bob-shim",
+  "version": "0.4.0",
+  "description": "Status, resume and launch options for IBM Bob in Herdr, Rex and other terminals that read OSC 7501",
+  "keywords": [
+    "ibm-bob",
+    "bob",
+    "bob-shell",
+    "herdr",
+    "herdr-core",
+    "rex",
+    "superlogical-rex",
+    "osc-7501",
+    "osc-7577",
+    "coding-agents",
+    "agent-hooks",
+    "terminal",
+    "shim"
+  ],
+  "homepage": "https://github.com/gillesdandrea/bob-shim#readme",
+  "bugs": {
+    "url": "https://github.com/gillesdandrea/bob-shim/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gillesdandrea/bob-shim.git"
+  },
+  "license": "MIT",
+  "author": "Gilles d'Andrea",
+  "bin": {
+    "bob-shim": "bin/bob-shim"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "share/"
+  ],
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "engines": {
+    "node": ">=22.15.0"
+  }
+}

@@ -116,9 +116,15 @@ it: finding Bob's input box, and finding its trust and sign-in questions.
 ## Install
 
 ```sh
-git clone https://github.com/gillesdandrea/bob-shim.git
-bob-shim/bin/bob-shim enable
+bun add -g bob-shim      # or: npm install -g bob-shim
+bob-shim enable
 ```
+
+Prefer bun. The hooks and links point into the installed package, and npm
+under a version manager such as mise or asdf installs it for one Node
+version: a Node upgrade then breaks them until you install and enable
+again. Do not use `npx` or `bunx`, which run a temporary copy; `enable`
+refuses it.
 
 `enable` makes four changes, and one more each with `--auto-approve` (see
 [Approve without asking](#approve-without-asking)) and `--api-key-command`
@@ -146,17 +152,37 @@ bob-shim disable   # remove the links, the hooks, the options and the app entry
 `install` and `uninstall` still work, as other names for `enable` and
 `disable`.
 
-The links and the hooks point into the clone, so `git pull` updates them.
-Run `enable` again after an update of bob-shim or of Bob: it adds hook
-entries that a new version needs, and reads Bob's options again.
+To update, run `bun add -g bob-shim@latest` or
+`npm install -g bob-shim@latest`, then `bob-shim enable`. Run `enable`
+again after an update of Bob too: it adds hook entries that a new version
+needs, and reads Bob's options again.
+
+To remove bob-shim, run `bob-shim disable` first, then
+`bun remove -g bob-shim` or `npm uninstall -g bob-shim`. The package
+manager does not run `disable` for you. Without it, Bob's hooks still point
+to the removed package, and Bob runs a missing command on every event.
+
+### From a clone
+
+To work on bob-shim, or to run it without a package manager:
+
+```sh
+git clone https://github.com/gillesdandrea/bob-shim.git
+bob-shim/bin/bob-shim enable
+```
+
+The links and the hooks then point into the clone, so `git pull` updates
+them. Run `enable` again after each pull.
 
 ### Upgrade from bob-herdr
 
-In your clone, `git pull` still works: GitHub forwards the old address.
-Then run `bin/bob-shim enable` once. It moves your settings from
+Install the package as above and run `bob-shim enable`, or keep your
+clone: `git pull` still works, since GitHub forwards the old address, then
+run `bin/bob-shim enable`. Either way, `enable` moves your settings from
 `~/.config/bob-herdr/` to `~/.config/bob-shim/`, and replaces the
-`bob-herdr` link, the hooks and the Herdr app's icon folder. `bob-shim
-status` lists anything still left from bob-herdr.
+`bob-herdr` link, the `bob` link, the hooks and the Herdr app's icon
+folder. `bob-shim status` lists anything still left from bob-herdr. Once
+you use the package, you can delete the old clone.
 
 Rename any `BOB_HERDR_*` variable you set to `BOB_SHIM_*`, for example
 `BOB_HERDR_STATUS=1` to `BOB_SHIM_STATUS=1`. The old names are not read.
