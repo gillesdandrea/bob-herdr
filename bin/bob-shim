@@ -230,7 +230,7 @@ enable() {
   # into it would break.
   case $root in
     */_npx/* | */bunx-*)
-      echo "bob-shim: install it first with bun add -g bob-shim, then run bob-shim enable; $root is a temporary copy" >&2
+      echo "bob-shim: install it first with npm install -g bob-shim or bun add -g bob-shim, then run bob-shim enable; $root is a temporary copy" >&2
       exit 1
       ;;
   esac
