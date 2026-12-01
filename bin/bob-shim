@@ -226,6 +226,15 @@ enable() {
     shift
   done
 
+  # npx and bunx run a package from a cache they clean: hooks and links
+  # into it would break.
+  case $root in
+    */_npx/* | */bunx-*)
+      echo "bob-shim: install it first, with bun add -g bob-shim or npm install -g bob-shim, then run bob-shim enable; $root is a temporary copy" >&2
+      exit 1
+      ;;
+  esac
+
   # The choices come first, so that a later step that fails leaves them
   # applied: the shim reads both files on every launch.
   case $approve_choice in
